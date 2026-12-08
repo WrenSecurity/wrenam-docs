@@ -1,0 +1,148 @@
+= Network exposure
+
+This page describes which parts of the Wren:AM web application need to be reachable from which networks.
+Use it to write the rules of the reverse proxy, load balancer or ingress in front of Wren:AM.
+For the other hardening steps, see xref:hardening.adoc[].
+
+== Reverse proxy rules
+
+Do not expose the web container directly.
+Put a reverse proxy, load balancer or ingress in front of Wren:AM, terminate TLS there or in the container, and use an allowlist of paths instead of a blocklist.
+
+* Allow only the paths that your users, applications and federation partners need.
+* Match rules against the normalized and decoded path.
+Reject requests whose path contains path parameters (`;`), encoded slashes or backslashes (`%2F`, `%5C`), or dot segments that remain after normalization, so that they cannot bypass a rule.
+* Remember that the paths are case-sensitive in Wren:AM: `/UI/` and `/ui/` are different endpoints.
+* Use HTTPS only and redirect plain HTTP to HTTPS.
+
+Path rules cannot separate everything.
+Several REST endpoints under `/json`, for example `/json/users`, serve both users and administrators, and Wren:AM decides by the privileges of the caller.
+Path rules reduce what is reachable, but do not replace the privilege configuration described in xref:hardening.adoc#delegated-administration[Delegated administration and scripts].
+
+== Endpoint groups
+
+The paths are relative to the deployment URI, for example `/auth`.
+REST endpoints under `/json` can also be called with a realm in the path, for example `/json/realms/root/realms/employees/authenticate`.
+Write the `/json` rules so that they also match these forms.
+
+[cols="2,3,2",options="header"]
+|===
+|Group
+|Paths
+|Recommended access
+
+|[[user-interface]]User interface
+a|
+* `+/XUI/*+`
+* `/UI/Login`, `/UI/Logout`: when the XUI is enabled, they redirect to it.
+Policy agents and applications often use them as login and logout URLs.
+|Public.
+
+|[[rest-users]]REST endpoints for users
+a|
+* `/json/authenticate`, `/json/sessions`, `+/json/serverinfo/*+`
+* `+/json/users/*+`, for the profile, password change, devices and redirect validation
+* `+/json/dashboard/*+`, if you use the dashboard
+* `+/json/selfservice/*+`, if you use user self-service
+|Public, including the forms with a realm in the path.
+
+|[[oauth2]]OAuth 2.0, OpenID Connect and UMA
+a|
+* The `+/oauth2/*+` endpoints that your clients use, for example `/oauth2/authorize`, `/oauth2/access_token`, `/oauth2/userinfo`, `/oauth2/connect/jwk_uri`, `/oauth2/introspect`
+* `+/uma/*+`, if you use UMA
+* `/.well-known/*`, if you enable discovery
+|Public, only the endpoints that you use.
+Block the others, for example `/oauth2/tokeninfo`, the device flow endpoints or `+/frrest/oauth2/*+`.
+
+|[[saml2]]SAML 2.0
+a|The endpoints in the metadata that you publish to your partners, for example:
+
+* `+/SSORedirect/*+`, `+/SSOPOST/*+`
+* `+/Consumer/*+`
+* `+/IDPSloRedirect/*+`, `+/SPSloRedirect/*+`
+* `+/saml2/jsp/*+`
+|Public, only the endpoints and bindings in your published metadata.
+
+|[[browser-redirects]]Browser redirects from agents and legacy login
+a|
+* `/cdcservlet`, for cross-domain single sign-on (CDSSO) of policy agents
+* `/gateway`, for the legacy authentication gateway
+|Public if you use the feature, because the browser of the user calls these endpoints.
+Block otherwise.
+
+|[[legacy-federation]]Legacy federation protocols
+a|
+* SAML 1.x:
+** `/SAMLAwareServlet`, `/SAMLPOSTProfileServlet`
+** `/SAMLSOAPReceiver`, `+/AssertionManagerServlet/*+`
+* Liberty ID-FF and ID-WSF:
+** `+/SingleSignOnService/*+`
+** `+/ProcessLogout/*+`, `+/ProcessRegistration/*+`, `+/ProcessTermination/*+`
+** `/federation-terminate`, `/liberty-logout`
+** `+/Liberty/*+`, `/idffreader`, `/idffwriter`
+* WS-Federation: `+/WSFederationServlet/*+`
+* Other: `+/multiprotocolrelay/*+`, `/idpfinder`, `/proxyidpfinder.jsp`
+|Block unless you use the protocol.
+
+|[[agents-sdk]]Policy agents, SDK and server-to-server
+a|
+* Legacy services:
+** `/authservice`, `/sessionservice`, `/policyservice`
+** `/namingservice`, `/notificationservice`
+** `/loggingservice`, `/profileservice`
+** `+/jaxrpc/*+`, `/SMSServlet`
+* Agent notifications: `/notifications`
+* Web services: `+/identityservices/*+`, `+/ws/*+`, `+/SecurityTokenManagerServlet/*+`
+* STS: `+/sts/*+`, `+/rest-sts/*+`, `+/sts-publish/*+`, `+/sts-tokengen/*+`
+* Entitlements: `+/entitlementmonitor/*+`, `+/xacml/*+`
+|Only from the addresses of your policy agents, Wren:AM servers and administration hosts that run `ssoadm`.
+Block the paths that none of them use.
+
+|[[administration]]Administration
+a|
+* Configuration endpoints under `/json`:
+** `+/json/global-config/*+`
+** paths that contain `/realm-config/`
+* The console:
+** `+/realm/*+`, `+/task/*+`, `+/service/*+`
+** `+/user/*+`, `+/policy/*+`, `+/session/*+`
+** `+/delegation/*+`, `+/federation/*+`, `+/agentconfig/*+`
+** `+/authentication/*+`, `+/audit/*+`, `+/webservices/*+`
+** `+/base/*+`, `+/idm/*+`, `+/ui/*+`
+* The API explorer
+|Only from a management network.
+
+|[[monitoring]]Monitoring
+a|
+* `/isAlive.jsp`
+|Only from the load balancer and monitoring systems.
+
+|[[diagnostics]]Diagnostics and tools
+a|
+* `/Debug.jsp`, `/encode.jsp`
+* `/services.jsp`, `/showServerConfig.jsp`
+* `/ssoadm.jsp`, `/getServerInfo.jsp`
+* `+/validator*.jsp+`
+* `/index.jsp`
+|Block.
+Open them temporarily from a management network when needed.
+
+|[[setup-upgrade]]Setup and upgrade
+a|
+* `+/config/*+`
+* `+/setup/*+`
+* `+/upgrade/*+`
+|Block after configuration.
+|===
+
+If your deployment does not use one of the legacy groups at all, you can also remove the corresponding servlet mappings from `WEB-INF/web.xml`.
+Keep a record of such changes, because an upgrade replaces the file.
+
+[[check-the-rules]]
+== Check the rules
+
+After you change the rules, and after each upgrade:
+
+* From a public network, check that the blocked paths are refused, including variants with path parameters (`;`) and encoded characters.
+* Check that login, logout, agent single sign-on, OAuth 2.0 flows and federation still work for each application.
+* From the management network, check that administration still works.
