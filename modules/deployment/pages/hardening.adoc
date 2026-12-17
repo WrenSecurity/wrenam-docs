@@ -1,0 +1,375 @@
+= Security Hardening
+
+The default Wren:AM configuration is meant for an easy start and evaluation.
+Before you make a deployment available to users, we recommend that you change the defaults described on this page and limit what can be reached from untrusted networks.
+
+You can go through the sections in order for a new deployment, or use them to review an existing one.
+
+The measures on this page reduce the attack surface and the impact of a vulnerability.
+They do not replace security updates, see <<updates>>.
+
+== Install and configure safely
+
+=== Configure the instance before exposing it
+
+Until an instance is configured, anyone who can reach it can complete the setup wizard or call the configurator endpoint with their own administrator password and configuration store.
+
+* Configure a new instance on a network that only you can reach, or configure it from the same host with the configurator tool.
+* Route traffic from the load balancer or ingress to the instance only after the configuration has finished.
+* Block the setup and upgrade paths at the reverse proxy, see <<setup-upgrade,Setup and upgrade>>.
+Open them only from a management network when you upgrade.
+
+=== Use strong and unique passwords
+
+Use a different random password for each account that the setup creates or uses:
+
+* `amAdmin`.
+* The default policy agent user.
+* The bind accounts of the configuration store and of the user store.
+
+The encryption key (`am.encryption.pwd`, `AM_ENC_KEY` in the configurator) protects passwords that Wren:AM stores in its configuration, such as data store bind passwords.
+All servers of a deployment must use the same key.
+
+* Generate a long random key and keep it in a password manager or secret store.
+* Do not rely on the encryption of stored passwords alone.
+Protect the configuration directory, configuration exports (`ssoadm export-svc-cfg`) and backups of the configuration store as you would protect the passwords themselves.
+
+=== Remove default and unused accounts
+
+* An installation with the embedded user store creates the user `demo` with the password `changeit` in the top-level realm.
+Delete this user, or at least set it to `Inactive`.
+* Review the users and agent profiles in every realm and remove those that you do not need.
+* For accounts in external data stores, use the service accounts that your directory administrators create, with passwords that you set, and grant them only the access that Wren:AM needs.
+
+=== Replace the default keys
+
+The keystores created by the setup (`keystore.jceks` and `keystore.jks` in the configuration directory) are copies of a template that is part of every Wren:AM distribution.
+The setup changes the keystore password, but the keys are the same in every installation.
+
+[cols="1,2",options="header"]
+|===
+|Default alias
+|Used by default for
+
+|`test`
+a|
+* OAuth2 Provider: *Token Signing RSA public/private key pair* and *Token Signing ECDSA public/private key pair alias* (`ES256\|test`, `ES384\|test`, `ES512\|test`).
+* SAML 2.0 metadata signing.
+* Persistent cookie encryption (Authentication service).
+* The signing and encryption keys that are offered when you create hosted SAML 2.0 and WS-Federation entities.
+* Stateless sessions, but only when you select RSA signing or RSA encryption in the Session service.
+By default, stateless sessions use HMAC signing and AES encryption with random keys that the setup generates.
+
+|`selfserviceenctest`, `selfservicesigntest`
+|Encryption and signing of user self-service tokens.
+
+|`rsajwtsigningkey`
+|Not used by the default configuration.
+|===
+
+For a new deployment, before going live:
+
+. Generate new key pairs and secret keys for the deployment in the keystore with `keytool`.
+Use key types and sizes that meet the cryptographic standards that apply to your organization, for example those of NIST, ENISA or your national cybersecurity authority.
+. Change every setting in the table above, and the signing and encryption key aliases of every hosted SAML 2.0 and WS-Federation entity, so that they use the new aliases.
+. Delete the default entries from both keystores.
+. Change the key password of the new keys, and update the `.keypass` file.
+The setup leaves the key password at the template value `changeit`, which is enough to read the keys, even without the keystore password.
+
+Make the keystore and the `.storepass` and `.keypass` files readable only by the user that runs the web container.
+
+[[network]]
+== Limit network access
+
+=== Put Wren:AM behind a reverse proxy
+
+Do not expose the web container directly.
+Put a reverse proxy, load balancer or ingress in front of Wren:AM, terminate TLS there or in the container, and use an allowlist of paths instead of a blocklist.
+
+* Allow only the paths that your users, applications and federation partners need, see <<endpoint-groups>>.
+* Make agent, SDK and server-to-server endpoints reachable only from known hosts, and administration, diagnostic, setup and upgrade endpoints only from a management network.
+* Match rules against the normalized and decoded path.
+Reject requests whose path contains path parameters (`;`), encoded slashes or backslashes (`%2F`, `%5C`), or dot segments that remain after normalization, so that they cannot bypass a rule.
+* Remember that the paths are case-sensitive in Wren:AM: `/UI/` and `/ui/` are different endpoints.
+* Use HTTPS only and redirect plain HTTP to HTTPS.
+
+Path rules cannot separate everything.
+Several REST endpoints under `/json`, for example `/json/users`, serve both users and administrators, and Wren:AM decides by the privileges of the caller.
+Path rules reduce what is reachable, but do not replace the privilege configuration described in <<delegated-administration>>.
+
+[[endpoint-groups]]
+=== Endpoint groups
+
+The paths are relative to the deployment URI, for example `/auth`.
+REST endpoints under `/json` can also be called with a realm in the path, for example `/json/realms/root/realms/employees/authenticate`.
+Write the `/json` rules so that they also match these forms.
+
+[cols="2,3,2",options="header"]
+|===
+|Group
+|Paths
+|Recommended access
+
+|[[user-interface]]User interface
+a|
+* `+/XUI/*+`
+* `/UI/Login`, `/UI/Logout`: when the XUI is enabled, they redirect to it.
+Policy agents and applications often use them as login and logout URLs.
+|Public.
+
+|[[rest-users]]REST endpoints for users
+a|
+* `/json/authenticate`, `/json/sessions`, `+/json/serverinfo/*+`
+* `/json/users` and `+/json/users/*+`, for the profile, password change, devices and redirect validation.
+* `+/json/dashboard/*+`, if you use the dashboard
+* `+/json/selfservice/*+`, if you use user self-service
+|Public, including the forms with a realm in the path.
+
+|[[oauth2]]OAuth 2.0, OpenID Connect and UMA
+a|
+* The `+/oauth2/*+` endpoints that your clients use, for example `/oauth2/authorize`, `/oauth2/access_token`, `/oauth2/userinfo`, `/oauth2/connect/jwk_uri`, `/oauth2/introspect`
+* `/oauth2/.well-known/openid-configuration` for OpenID Connect discovery, including the realm-qualified paths that your clients use
+* `+/uma/*+`, if you use UMA
+* `/.well-known/webfinger`, if you enable WebFinger
+|Public, only the endpoints that you use.
+Block the others, for example `/oauth2/tokeninfo`, the device flow endpoints or `+/frrest/oauth2/*+`.
+
+|[[saml2]]SAML 2.0
+a|The endpoints in the metadata that you publish to your partners, for example:
+
+* `+/SSORedirect/*+`, `+/SSOPOST/*+`
+* `+/Consumer/*+`
+* `+/IDPSloRedirect/*+`, `+/SPSloRedirect/*+`
+
+Also the endpoints that start single sign-on and logout, if your applications use them:
+
+* `/spssoinit`, `/idpssoinit`
+* `+/SPSloInit/*+`, `+/IDPSloInit/*+`
+|Public, only the endpoints and bindings in your published metadata and the endpoints that your applications use.
+Allow individual `/saml2/` paths required by your flows, including browser redirects.
+For example, the IdP-side Secure Attribute Exchange (SAE) flow redirects the browser to `/saml2/jsp/idpSSOInit.jsp`.
+Allow `/saml2/jsp/exportmetadata.jsp` only if your partners download your metadata from it.
+Block other requests under `/saml2/`.
+
+|[[browser-redirects]]Browser redirects from agents and legacy login
+a|
+* `/cdcservlet`, for cross-domain single sign-on (CDSSO) of policy agents
+* `/gateway`, for the legacy authentication gateway
+|Public if you use the feature, because the browser of the user calls these endpoints.
+Block otherwise.
+
+|[[legacy-federation]]Legacy federation protocols
+a|
+* SAML 1.x:
+** `/SAMLAwareServlet`, `/SAMLPOSTProfileServlet`
+** `/SAMLSOAPReceiver`, `+/AssertionManagerServlet/*+`
+* Liberty ID-FF and ID-WSF:
+** `+/SingleSignOnService/*+`
+** `+/ProcessLogout/*+`, `+/ProcessRegistration/*+`, `+/ProcessTermination/*+`
+** `/federation-terminate`, `/liberty-logout`
+** `+/Liberty/*+`, `/idffreader`, `/idffwriter`
+* WS-Federation: `+/WSFederationServlet/*+`
+* Other: `+/multiprotocolrelay/*+`, `/idpfinder`, `/proxyidpfinder.jsp`
+|Block unless you use the protocol.
+
+|[[agents-sdk]]Policy agents, SDK and server-to-server
+a|
+* Legacy services:
+** `/authservice`, `/sessionservice`, `/policyservice`
+** `/namingservice`, `/notificationservice`
+** `/loggingservice`, `/profileservice`
+** `+/jaxrpc/*+`, `/SMSServlet`
+* Agent notifications: `/notifications`
+* Web services: `+/identityservices/*+`, `+/ws/*+`, `+/SecurityTokenManagerServlet/*+`
+* STS: `+/sts/*+`, `+/rest-sts/*+`, `+/sts-publish/*+`, `+/sts-tokengen/*+`
+* Entitlements: `+/entitlementmonitor/*+`, `+/xacml/*+`
+|Only from the addresses of your policy agents, Wren:AM servers and administration hosts that run `ssoadm`.
+Block the paths that none of them use.
+
+|[[administration]]Administration
+a|
+* Configuration endpoints under `/json`:
+** `+/json/global-config/*+`
+** paths that contain `/realm-config/`
+* The legacy console:
+** `+/realm/*+`, `+/task/*+`, `+/service/*+`
+** `+/user/*+`, `+/policy/*+`, `+/session/*+`
+** `+/delegation/*+`, `+/federation/*+`, `+/agentconfig/*+`
+** `+/authentication/*+`, `+/audit/*+`, `+/webservices/*+`
+** `+/base/*+`, `+/idm/*+`, `+/ui/*+`
+* The API explorer
+|Only from a management network.
+
+|[[monitoring]]Monitoring
+a|
+* `/isAlive.jsp`
+|Only from the load balancer and monitoring systems.
+
+|[[diagnostics]]Diagnostics and tools
+a|
+* `/Debug.jsp`, `/encode.jsp`
+* `/services.jsp`, `/showServerConfig.jsp`
+* `/ssoadm.jsp`, `/getServerInfo.jsp`
+* `+/validator*.jsp+`
+* `/index.jsp`
+|Block.
+Open them temporarily from a management network when needed.
+
+|[[setup-upgrade]]Setup and upgrade
+a|
+* `+/config/*+`
+* `+/setup/*+`
+* `+/upgrade/*+`
+|Block after configuration.
+|===
+
+If your deployment does not use one of the legacy groups at all, you can also remove the corresponding servlet mappings from `WEB-INF/web.xml`.
+Keep a record of such changes, because an upgrade replaces the file.
+
+=== Restrict administrative access
+
+* Log in as `amAdmin` only for tasks that require it.
+Create named administrator accounts and give them the privileges they need.
+* Disable REST API descriptions in production: set *API Descriptions Enabled* to `false` in the REST APIs service (*Configure > Global Services > REST APIs*), and block the API explorer at the proxy.
+* Keep the web version of `ssoadm` (`/ssoadm.jsp`) disabled.
+It is disabled unless the property `ssoadm.disabled` is set to `false` (*Configure > Server Defaults > Advanced*, or per server).
+If you enable it temporarily, remove the property or set it back to `true` afterwards.
+Also block the page at the proxy, see <<diagnostics,Diagnostics and tools>>.
+
+=== Pass the client address safely
+
+Wren:AM uses the client IP address in authentication, session restrictions, policy conditions, federation and audit logs.
+Behind a proxy, the address that the web container reports is the address of the proxy, unless the container is configured to take the client address from a header that the proxy sets.
+
+* Prefer to let the web container determine the client address, for example with the Tomcat `RemoteIpValve`.
+Trust the header only from the addresses of your proxies (`internalProxies` or `trustedProxies` in Tomcat).
+Wren:AM then uses the address that the container reports, and no Wren:AM setting is needed.
+* Use the Wren:AM property `com.sun.identity.authentication.client.ipAddressHeader` only if the web container cannot do this.
+Wren:AM then takes the first address in the named header from every request, whoever sent it.
+Configure the proxy to replace the header with the address it sees, not to append to a value that the client sent.
+* In both cases, make sure that clients cannot reach Wren:AM by a route that bypasses the proxy.
+
+=== Restrict outbound connections
+
+Wren:AM connects to URLs that come from configuration or from clients, for example JWK sets of OAuth 2.0 clients, sector identifier URIs, certificate revocation lists and notification URLs.
+Restrict where these connections can go:
+
+* Allow outbound connections from the Wren:AM hosts only to the systems that it needs: data stores, mail servers, federation partners, OAuth 2.0 clients that publish JWK sets, and similar.
+* Block access to cloud metadata services (for example `169.254.169.254`), administrative interfaces and other internal services that Wren:AM does not need.
+* If Wren:AM must reach arbitrary internet hosts, send these connections through a forward proxy that refuses private and link-local addresses.
+
+=== Protect the embedded data store
+
+If you use the embedded data store, do not expose its LDAP, administration and replication ports outside the hosts of the deployment.
+For production, consider an external directory server that you can patch, monitor and back up independently.
+
+== Secure cookies and sessions
+
+* Set `com.iplanet.am.cookie.secure` to `true` so that browsers send the SSO cookie only over HTTPS.
+A new installation sets it to `false`, also when it is configured with an HTTPS server URL.
+* Set `com.sun.identity.cookie.httponly` to `true`, so that scripts in the browser cannot read the cookies.
+Before you change it in production, test the user interface flows that you use, in particular the OAuth 2.0 consent page.
+* Set the cookie domain to the narrowest domain that your applications need.
+Every host in the cookie domain receives the SSO cookie.
+* Set session timeouts and the maximum number of sessions per user to the values that your policies require.
+
+Set the properties in the administration UI under *Configure > Server Defaults > Advanced*, or for a single server under *Deployment > Servers > _server_ > Advanced*.
+
+== Validate redirect targets
+
+Without a list of valid targets, Wren:AM accepts any absolute `http` or `https` URL as a redirect target after login and logout.
+
+* In each realm, add the Validation Service and list the URLs of your applications in *Valid goto URL Resources*.
+Be as specific as possible: the `+*+` wildcard also matches `/`, so `+https://app.example.com/*+` covers every path of the host, and `+https://*.example.com/*+` covers every host in the domain.
+* For each hosted SAML 2.0 entity, fill in the *Relay State URL List* with the URLs that the `RelayState` may point to.
+
+== OAuth 2.0 and OpenID Connect
+
+* Use the authorization code flow with PKCE (RFC 7636) for all clients that act for a user.
+Configure the clients to use the `S256` code challenge method, not `plain`.
+Wren:AM accepts both methods and cannot require `S256`.
+* Enable *Code verifier parameter required* in the OAuth2 Provider, so that clients must send a code challenge.
+The setting applies to all clients of the provider, so update your clients before you enable it.
+* Move clients away from the resource owner password credentials grant and the implicit flow.
+Wren:AM does not restrict which grant types a client may use, so the protection comes from the clients and from the PKCE setting.
+* Keep *Allow Open Dynamic Client Registration* disabled (the default).
+If you need dynamic client registration, require an initial access token and keep *Generate Registration Access Tokens* enabled.
+* Use confidential clients with long random secrets, or `private_key_jwt` authentication, wherever the client can keep a secret.
+* Give each client only the scopes that it needs.
+* Keep *Enable "claims_parameter_supported"* disabled unless your clients need it.
+* Keep WebFinger disabled (the default) unless you need OpenID Connect discovery through it.
+* Block OAuth 2.0 endpoints that your deployment does not use, for example `/oauth2/tokeninfo`, the device flow endpoints, or `+/frrest/oauth2/*+`.
+
+== Federation
+
+* On service providers, require signed assertions (`WantAssertionsSigned="true"` in the metadata of the hosted SP).
+* On identity providers, require signed authentication requests from service providers that can sign them (`WantAuthnRequestsSigned="true"`).
+* Import partner metadata only from a trusted source, and check the certificates in it.
+* Remove the bindings and profiles that you do not use from the hosted entity metadata, for example ECP (PAOS), SOAP or artifact bindings.
+* Keep `com.sun.identity.saml.checkcert` set to `on` (the default).
+* Do not configure SAML 1.x, Liberty ID-FF and WS-Federation entities unless you need them, and block their endpoints otherwise, see <<legacy-federation,Legacy federation protocols>>.
+
+[[delegated-administration]]
+== Delegated administration and scripts
+
+* Grant administrative privileges only to groups of trusted administrators.
+Never grant privileges to *All Authenticated Users* or to other groups that ordinary users belong to.
+* Protect administrator accounts with multi-factor authentication, for example with an authentication chain for administrators.
+* Keep `amAdmin` for emergency access.
+Store its password securely, and use named administrator accounts for daily work.
+* Review the members of administrator groups and the privileges in every realm regularly, after an upgrade and when you add a realm.
+* Treat the privilege to create or change scripts as equal to full control over the Wren:AM server.
+Server-side scripts run inside Wren:AM and can access its configuration and keys.
+Grant the privilege only to administrators who already have that level of trust.
+* In *Configure > Global Services > Scripting*, remove the languages that you do not use from each script context.
+Check which language your scripts use first: for example, the default OIDC claims script is written in Groovy.
+
+== Authentication
+
+* Remove authentication modules and chains that you do not use, in every realm.
+* Disable *Module Based Authentication* in every realm (*Authentication > Settings > Security*) unless you need it.
+It is enabled by default and lets users log in with any authentication module of the realm that they choose, for example to skip the second factor of a chain.
+* For LDAP and Active Directory modules and data stores, use LDAPS or StartTLS and keep *Trust All Server Certificates* disabled.
+* Limit the JVM truststore to the certificate authorities of the services that Wren:AM connects to, instead of the full set of public CAs.
+* Enable account lockout in each realm (*Login Failure Lockout Mode*), and keep *Store Invalid Attempts in Data Store* enabled when you run more than one server.
+Combine it with the password policy of your directory server.
+* Do not enable the legacy password reset and self-registration features unless you use them.
+
+== Logging and diagnostics
+
+* Keep the debug level at `error` (the default) in production.
+Use `message` only for a short time while troubleshooting, and delete the debug files afterwards, because they can contain user data, tokens or passwords.
+* Restrict read access to debug logs, audit logs and the access logs of the web container and the proxy.
+They can contain session and token identifiers.
+* Send audit logs to a system outside the Wren:AM host, so that an attacker cannot change them.
+* Block the diagnostic pages at the proxy, see <<diagnostics,Diagnostics and tools>>.
+
+== Platform
+
+* Configure TLS in front of Wren:AM and on its connections to other systems according to the cryptographic standards that apply to your organization.
+* Run the web container as a dedicated unprivileged user.
+The official Docker image runs as UID 1000.
+* Remove the example and management applications of the web container, such as the Tomcat `manager`, `host-manager`, `examples` and `docs` web applications.
+* Make the configuration directory readable and writable only by the web container user.
+* Keep the JDK, the web container and the operating system or base image up to date.
+* Synchronize the clocks of all servers, because tokens and sessions depend on time.
+
+== Verify the deployment
+
+After the initial configuration and after each upgrade or configuration change:
+
+* From a public network, check that the paths that you blocked are refused, including variants with path parameters (`;`) and encoded characters.
+* From the management network, check that administration still works.
+* Check the `Set-Cookie` headers of real responses: the SSO cookie must have the `Secure` flag, and the `HttpOnly` flag if you enabled it, and the expected domain.
+* Check that login, logout, agent single sign-on, OAuth 2.0 flows and federation still work for each application.
+* Check that the default keys and the `demo` user are not present.
+
+[[updates]]
+== Keep up to date
+
+* Watch the https://github.com/WrenSecurity/wrenam/security/advisories[Wren:AM security advisories^] and the https://github.com/WrenSecurity/wrenam/releases[releases^].
+* Plan to install security releases promptly, and test the upgrade in a staging environment that has the same configuration as production.
+* Review this page after each upgrade, because new versions can add endpoints or settings.
+* If you build your own WAR file, or add custom modules, overlays or extensions, rebuild them on the new release and check that they contain the fixes.
+A fix in Wren:AM does not reach a deployment that still packages an older copy of the affected code.
+* Report suspected vulnerabilities privately through https://github.com/WrenSecurity/wrenam/security/advisories/new[GitHub private vulnerability reporting^], not in public issues.
