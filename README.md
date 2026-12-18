@@ -69,3 +69,4 @@ Default values are the values stored in the schema, not their labels in the admi
 Quote values that YAML would read as another type, such as `'NO'`.
 
 The macro is implemented by the Asciidoctor extension in `extensions/settings-block-macro.js`, which renders each setting as a definition list item as described in the Component Reference conventions.
+The data files are validated against `extensions/settings.schema.json` during the build; an invalid file is reported as a warning and its settings are not rendered.
