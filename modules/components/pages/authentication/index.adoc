@@ -4,6 +4,12 @@ The authentication service verifies the identity of users and creates a session 
 Users authenticate through the XUI login page and applications through the `/json/authenticate` REST endpoint.
 Every login uses the same configuration: authentication modules combined into authentication chains.
 
+Service class:: `com.sun.identity.authentication.service.AuthD`
+SMS service:: `iPlanetAMAuthService` (Global, Organization)
+SMS schema:: `amAuth.xml`
+REST resource:: `/json/global-config/authentication`, `/json/realms/\{realm}/realm-config/authentication`
+Debug log:: `amAuth`
+
 
 == Modules
 
@@ -21,6 +27,11 @@ The session records the authentication level reached during login, and authoriza
 
 An authentication chain combines module instances into a login flow.
 Chains are configured in a realm under menu:Authentication[Chains].
+
+SMS service:: `iPlanetAMAuthConfiguration` (Organization)
+SMS schema:: `amAuthConfig.xml`
+REST resource:: `/json/realms/\{realm}/realm-config/authentication/chains`
+
 Each module instance in a chain has a criterion that decides how its result affects the chain:
 
 [cols="1,3"]
@@ -39,6 +50,8 @@ Each module instance in a chain has a criterion that decides how its result affe
 |Optional
 |The module does not have to succeed. Authentication continues with the next module either way.
 |===
+
+NOTE: Authentication chains follow the JAAS login configuration model: modules are JAAS login modules and the criteria are JAAS control flags, as described in the https://docs.oracle.com/en/java/javase/17/docs/api/java.base/javax/security/auth/login/Configuration.html[`Configuration`] Javadoc.
 
 A chain can also define post-authentication processing classes, which run after a successful or failed login, for example to set session properties.
 

@@ -4,6 +4,12 @@ The RADIUS authentication module delegates the verification of user names and pa
 Wren:AM acts as a RADIUS client: it sends an Access-Request with the user's credentials and logs the user in when the server answers with an Access-Accept.
 The module supports Access-Challenge, which RADIUS servers use for additional steps such as one-time passwords.
 
+Module class:: `com.sun.identity.authentication.modules.radius.RADIUS`
+SMS service:: `iPlanetAMAuthRadiusService` (Organization)
+SMS schema:: `amAuthRadius.xml`
+REST resource:: `/json/realms/\{realm}/realm-config/authentication/modules/radius`
+Debug log:: `amAuthRadius`
+
 To let network devices authenticate users against Wren:AM instead, see xref:radius-server.adoc[].
 
 
@@ -12,51 +18,55 @@ To let network devices authenticate users against Wren:AM instead, see xref:radi
 Create a module instance of type *RADIUS* in a realm under menu:Authentication[Modules].
 Every Wren:AM server must be configured as a client on the RADIUS servers, with the same shared secret as the module.
 
-[cols="2,1,4"]
-|===
-|Setting |Default |Description
-
-|Primary Radius Servers
-|`127.0.0.1`
-|The RADIUS servers used for authentication, in order of preference.
+`primaryRadiusServers` / `iplanet-am-auth-radius-server1`::
+*Primary Radius Servers* (default: `127.0.0.1`)
++
+The RADIUS servers used for authentication, in order of preference.
 See <<servers>> for the format of the entries.
 
-|Secondary Radius Servers
-|`127.0.0.1`
-|The RADIUS servers used when no primary server is available.
+`secondaryRadiusServers` / `iplanet-am-auth-radius-server2`::
+*Secondary Radius Servers* (default: `127.0.0.1`)
++
+The RADIUS servers used when no primary server is available.
 
-|Shared Secret
-|
-|The secret shared with the RADIUS servers.
+`sharedSecret` / `iplanet-am-auth-radius-secret`::
+*Shared Secret*
++
+The secret shared with the RADIUS servers.
 It protects the password in requests and authenticates the responses, so a wrong secret makes every response invalid.
 
-|Port Number
-|`1645`
-|The port used for servers that are listed without a port.
+`serverPortNumber` / `iplanet-am-auth-radius-server-port`::
+*Port Number* (default: `1645`)
++
+The port used for servers that are listed without a port.
 The port assigned to RADIUS authentication by RFC 2865 is 1812; 1645 is a historical port that some servers still use.
 
-|Timeout
-|`3`
-|How long to wait for a valid response from a server, in seconds.
+`serverTimeout` / `iplanet-am-auth-radius-timeout`::
+*Timeout* (default: `3`)
++
+How long to wait for a valid response from a server, in seconds.
 
-|Health check interval
-|`5`
-|How often an offline server is checked, in minutes.
+`healthCheckInterval` / `openam-auth-radius-healthcheck-interval`::
+*Health check interval* (default: `5`)
++
+How often an offline server is checked, in minutes.
 See <<failover>>.
 
-|Health check type
-|Access-Request
-|How an offline server is checked: Access-Request, Status-Server or None.
+`healthCheckType` / `wrensec-am-auth-radius-healthcheck-type`::
+*Health check type* (default: Access-Request)
++
+How an offline server is checked: Access-Request, Status-Server or None.
 See <<health-check>>.
 
-|Require Message-Authenticator
-|Disabled
-|Discard responses that do not carry a Message-Authenticator attribute.
+`requireMessageAuthenticator` / `wrensec-am-auth-radius-require-message-authenticator`::
+*Require Message-Authenticator* (default: Disabled)
++
+Discard responses that do not carry a Message-Authenticator attribute.
 
-|Authentication Level
-|`0`
-|The authentication level of the module instance.
-|===
+`authenticationLevel` / `iplanet-am-auth-radius-auth-level`::
+*Authentication Level* (default: `0`)
++
+The authentication level of the module instance.
 
 [NOTE]
 ====
