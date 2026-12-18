@@ -18,55 +18,7 @@ To let network devices authenticate users against Wren:AM instead, see xref:radi
 Create a module instance of type *RADIUS* in a realm under menu:Authentication[Modules].
 Every Wren:AM server must be configured as a client on the RADIUS servers, with the same shared secret as the module.
 
-`primaryRadiusServers` / `iplanet-am-auth-radius-server1`::
-*Primary Radius Servers* (default: `127.0.0.1`)
-+
-The RADIUS servers used for authentication, in order of preference.
-See <<servers>> for the format of the entries.
-
-`secondaryRadiusServers` / `iplanet-am-auth-radius-server2`::
-*Secondary Radius Servers* (default: `127.0.0.1`)
-+
-The RADIUS servers used when no primary server is available.
-
-`sharedSecret` / `iplanet-am-auth-radius-secret`::
-*Shared Secret*
-+
-The secret shared with the RADIUS servers.
-It protects the password in requests and authenticates the responses, so a wrong secret makes every response invalid.
-
-`serverPortNumber` / `iplanet-am-auth-radius-server-port`::
-*Port Number* (default: `1645`)
-+
-The port used for servers that are listed without a port.
-The port assigned to RADIUS authentication by RFC 2865 is 1812; 1645 is a historical port that some servers still use.
-
-`serverTimeout` / `iplanet-am-auth-radius-timeout`::
-*Timeout* (default: `3`)
-+
-How long to wait for a valid response from a server, in seconds.
-
-`healthCheckInterval` / `openam-auth-radius-healthcheck-interval`::
-*Health check interval* (default: `5`)
-+
-How often an offline server is checked, in minutes.
-See <<failover>>.
-
-`healthCheckType` / `wrensec-am-auth-radius-healthcheck-type`::
-*Health check type* (default: Access-Request)
-+
-How an offline server is checked: Access-Request, Status-Server or None.
-See <<health-check>>.
-
-`requireMessageAuthenticator` / `wrensec-am-auth-radius-require-message-authenticator`::
-*Require Message-Authenticator* (default: Disabled)
-+
-Discard responses that do not carry a Message-Authenticator attribute.
-
-`authenticationLevel` / `iplanet-am-auth-radius-auth-level`::
-*Authentication Level* (default: `0`)
-+
-The authentication level of the module instance.
+settings::example$settings/authentication/modules/radius.yml[]
 
 [NOTE]
 ====
