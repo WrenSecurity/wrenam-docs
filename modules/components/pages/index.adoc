@@ -1,3 +1,47 @@
 = Component Reference
 
-NOTE: TBD: Component Description
+The Component Reference describes the services and features of Wren:AM: what they do, how they are configured and how they behave.
+Each page covers one service, feature or authentication module.
+
+
+== Conventions
+
+=== Service description
+
+Pages of services and authentication modules start with a description of the component's implementation and configuration:
+
+Service class::
+The Java class that implements the service.
+Authentication modules give the module class instead, as _Module class_.
+
+SMS service::
+The name of the service in the Service Management Services (SMS), the framework that stores the Wren:AM configuration.
+The scopes of its configuration follow in parentheses: Global for settings that apply to the whole deployment, Organization for settings configured in each realm.
+
+SMS schema::
+The XML file that defines the service's SMS attributes, their types and default values.
+
+REST resource::
+The REST endpoints for reading and changing the configuration, relative to the deployment URL, for example `/json/realms/\{realm}/realm-config/authentication/modules/radius`.
+
+Debug log::
+The debug log that the component writes to.
+
+
+=== Settings
+
+Settings are described in a definition list:
+
+`primaryRadiusServers` / `iplanet-am-auth-radius-server1`::
+*Primary Radius Servers* (default: `127.0.0.1`)
++
+The RADIUS servers used for authentication, in order of preference.
+
+The term gives the names that identify the setting outside the administration console:
+
+* The first name is the REST property, used in the JSON representation of the REST resource.
+* The second name is the SMS attribute, used in the SMS schema and in the configuration store.
+
+When the REST property and the SMS attribute have the same name, it is given only once.
+
+The description starts with the setting's label in the administration console, followed by its default value, if it has one.

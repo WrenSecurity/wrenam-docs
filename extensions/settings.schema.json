@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Wren:AM service settings",
+  "description": "Settings of a Wren:AM service, rendered by the settings block macro.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["label", "description"],
+    "anyOf": [
+      { "required": ["rest"] },
+      { "required": ["sms"] }
+    ],
+    "properties": {
+      "rest": {
+        "description": "REST property name: the resourceName of the attribute in the SMS schema. Defaults to sms.",
+        "type": "string",
+        "pattern": "^\\S+$"
+      },
+      "sms": {
+        "description": "SMS attribute name: the name of the attribute in the SMS schema. Defaults to rest.",
+        "type": "string",
+        "pattern": "^\\S+$"
+      },
+      "label": {
+        "description": "Label of the setting in the administration console.",
+        "type": "string",
+        "minLength": 1
+      },
+      "default": {
+        "description": "Default value as stored in the SMS schema, or a list of values for a multi-valued setting.",
+        "oneOf": [
+          { "$ref": "#/definitions/value" },
+          { "type": "array", "items": { "$ref": "#/definitions/value" }, "minItems": 1 }
+        ]
+      },
+      "description": {
+        "description": "Description of the setting, in AsciiDoc.",
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "definitions": {
+    "value": {
+      "anyOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "boolean" }
+      ]
+    }
+  }
+}

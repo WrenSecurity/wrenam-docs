@@ -1,0 +1,5 @@
+{
+  "yaml.schemas": {
+    "./extensions/settings.schema.json": "modules/*/examples/settings/**/*.yml"
+  }
+}
