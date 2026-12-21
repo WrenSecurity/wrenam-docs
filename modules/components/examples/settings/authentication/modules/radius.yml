@@ -1,0 +1,66 @@
+- rest: primaryRadiusServers
+  sms: iplanet-am-auth-radius-server1
+  label: Primary Radius Servers
+  default: 127.0.0.1
+  description: |
+    The RADIUS servers used for authentication, in order of preference.
+    See <<servers>> for the format of the entries.
+
+- rest: secondaryRadiusServers
+  sms: iplanet-am-auth-radius-server2
+  label: Secondary Radius Servers
+  default: 127.0.0.1
+  description: |
+    The RADIUS servers used when no primary server is available.
+
+- rest: sharedSecret
+  sms: iplanet-am-auth-radius-secret
+  label: Shared Secret
+  description: |
+    The secret shared with the RADIUS servers.
+    It protects the password in requests and authenticates the responses, so a wrong secret makes every response invalid.
+
+- rest: serverPortNumber
+  sms: iplanet-am-auth-radius-server-port
+  label: Port Number
+  default: 1645
+  description: |
+    The port used for servers that are listed without a port.
+    The port assigned to RADIUS authentication by RFC 2865 is 1812; 1645 is a historical port that some servers still use.
+
+- rest: serverTimeout
+  sms: iplanet-am-auth-radius-timeout
+  label: Timeout
+  default: 3
+  description: |
+    How long to wait for a valid response from a server, in seconds.
+
+- rest: healthCheckInterval
+  sms: openam-auth-radius-healthcheck-interval
+  label: Health check interval
+  default: 5
+  description: |
+    How often an offline server is checked, in minutes.
+    See <<failover>>.
+
+- rest: healthCheckType
+  sms: wrensec-am-auth-radius-healthcheck-type
+  label: Health check type
+  default: ACCESS_REQUEST
+  description: |
+    How an offline server is checked: Access-Request, Status-Server or None.
+    See <<health-check>>.
+
+- rest: requireMessageAuthenticator
+  sms: wrensec-am-auth-radius-require-message-authenticator
+  label: Require Message-Authenticator
+  default: false
+  description: |
+    Discard responses that do not carry a Message-Authenticator attribute.
+
+- rest: authenticationLevel
+  sms: iplanet-am-auth-radius-auth-level
+  label: Authentication Level
+  default: 0
+  description: |
+    The authentication level of the module instance.

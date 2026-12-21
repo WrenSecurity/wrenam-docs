@@ -6,3 +6,6 @@ ui:
   bundle:
     url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/master/raw/build/ui-bundle.zip?job=bundle-stable
     snapshot: true
+asciidoc:
+  extensions:
+  - ./extensions/settings-block-macro.js

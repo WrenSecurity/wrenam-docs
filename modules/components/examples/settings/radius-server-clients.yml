@@ -1,0 +1,46 @@
+- rest: clientIpAddress
+  sms: clientIpAddress
+  label: Client IP Address
+  default: /127.0.0.1
+  description: |
+    The source IP address of the client's requests, written with a leading slash, for example `/192.0.2.10`.
+    The address must match exactly; if in doubt, send a request and copy the address from the "No Defined RADIUS Client matches IP address" message in the debug log.
+
+- rest: clientSecret
+  sms: clientSecret
+  label: Client Secret
+  description: |
+    The secret shared with the client.
+    It protects the password in requests and authenticates the responses, and must be configured on the client as well.
+
+- rest: clientPacketsLogged
+  sms: clientPacketsLogged
+  label: Log Packet Contents for this Client
+  default: 'NO'
+  description: |
+    Whether the contents of the client's packets are written to the debug log, with passwords masked.
+    Use it only for troubleshooting.
+
+- rest: clientRequireMessageAuthenticator
+  sms: clientRequireMessageAuthenticator
+  label: Require Message-Authenticator
+  default: 'NO'
+  description: |
+    Drop Access-Request packets from the client that do not carry a Message-Authenticator attribute.
+
+- rest: handlerClass
+  sms: handlerClass
+  label: Handler Class
+  default: org.forgerock.openam.radius.server.spi.handlers.OpenAMAuthHandler
+  description: |
+    The class that handles the client's requests.
+    See <<handlers>>.
+
+- rest: handlerConfig
+  sms: handlerConfig
+  label: Handler Class Configuration Properties
+  default:
+  - realm=/
+  - chain=ldapService
+  description: |
+    Configuration of the handler, one `key=value` property per entry.

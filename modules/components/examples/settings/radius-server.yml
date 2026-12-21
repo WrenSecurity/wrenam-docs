@@ -1,0 +1,44 @@
+- rest: radiusListenerEnabled
+  sms: radiusListenerEnabled
+  label: Enabled
+  default: 'NO'
+  description: |
+    Whether the Wren:AM servers listen for RADIUS requests.
+
+- rest: radiusServerPort
+  sms: radiusServerPort
+  label: Listener Port
+  default: 1812
+  description: |
+    The UDP port for RADIUS requests, from 1025 to 65535.
+    All clients use the same port.
+
+- rest: radiusThreadPoolCoreSize
+  sms: radiusThreadPoolCoreSize
+  label: Thread Pool Core Size
+  default: 1
+  description: |
+    The number of threads kept for handling requests, from 1 to 100.
+
+- rest: radiusThreadPoolMaxSize
+  sms: radiusThreadPoolMaxSize
+  label: Thread Pool Max Size
+  default: 10
+  description: |
+    The maximum number of threads for handling requests, from 1 to 100.
+    Threads beyond the core size are created only when the queue is full.
+
+- rest: radiusThreadPoolKeepaliveSeconds
+  sms: radiusThreadPoolKeepaliveSeconds
+  label: Thread Pool Keep-Alive Seconds
+  default: 10
+  description: |
+    How long threads beyond the core size are kept when idle, from 1 to 3600 seconds.
+
+- rest: radiusThreadPoolQueueSize
+  sms: radiusThreadPoolQueueSize
+  label: Thread Pool Queue Size
+  default: 20
+  description: |
+    The number of requests that can wait for a thread, from 1 to 1000.
+    Requests that arrive when the queue is full and all threads are busy are dropped.

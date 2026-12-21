@@ -19,39 +19,7 @@ The RADIUS server is configured under menu:Configure[Global Services > RADIUS Se
 When enabled, every Wren:AM server listens for RADIUS requests on the configured UDP port.
 Changes take effect without a restart: changes to clients apply to the next request, other changes restart the listener.
 
-`radiusListenerEnabled`::
-*Enabled* (default: NO)
-+
-Whether the Wren:AM servers listen for RADIUS requests.
-
-`radiusServerPort`::
-*Listener Port* (default: `1812`)
-+
-The UDP port for RADIUS requests, from 1025 to 65535.
-All clients use the same port.
-
-`radiusThreadPoolCoreSize`::
-*Thread Pool Core Size* (default: `1`)
-+
-The number of threads kept for handling requests, from 1 to 100.
-
-`radiusThreadPoolMaxSize`::
-*Thread Pool Max Size* (default: `10`)
-+
-The maximum number of threads for handling requests, from 1 to 100.
-Threads beyond the core size are created only when the queue is full.
-
-`radiusThreadPoolKeepaliveSeconds`::
-*Thread Pool Keep-Alive Seconds* (default: `10`)
-+
-How long threads beyond the core size are kept when idle, from 1 to 3600 seconds.
-
-`radiusThreadPoolQueueSize`::
-*Thread Pool Queue Size* (default: `20`)
-+
-The number of requests that can wait for a thread, from 1 to 1000.
-Requests that arrive when the queue is full and all threads are busy are dropped.
-
+settings::example$settings/radius-server.yml[]
 
 == Clients
 
@@ -59,39 +27,7 @@ Each device or application that sends RADIUS requests must be configured as a cl
 Add clients as secondary configurations of the RADIUS Server service.
 Requests from addresses that do not match any client are dropped.
 
-`clientIpAddress`::
-*Client IP Address* (default: `/127.0.0.1`)
-+
-The source IP address of the client's requests, written with a leading slash, for example `/192.0.2.10`.
-The address must match exactly; if in doubt, send a request and copy the address from the "No Defined RADIUS Client matches IP address" message in the debug log.
-
-`clientSecret`::
-*Client Secret*
-+
-The secret shared with the client.
-It protects the password in requests and authenticates the responses, and must be configured on the client as well.
-
-`clientPacketsLogged`::
-*Log Packet Contents for this Client* (default: NO)
-+
-Whether the contents of the client's packets are written to the debug log, with passwords masked.
-Use it only for troubleshooting.
-
-`clientRequireMessageAuthenticator`::
-*Require Message-Authenticator* (default: NO)
-+
-Drop Access-Request packets from the client that do not carry a Message-Authenticator attribute.
-
-`handlerClass`::
-*Handler Class* (default: `org.forgerock.openam.radius.server.spi.handlers.OpenAMAuthHandler`)
-+
-The class that handles the client's requests.
-See <<handlers>>.
-
-`handlerConfig`::
-*Handler Class Configuration Properties* (default: `realm=/`, `chain=ldapService`)
-+
-Configuration of the handler, one `key=value` property per entry.
+settings::example$settings/radius-server-clients.yml[]
 
 [NOTE]
 ====

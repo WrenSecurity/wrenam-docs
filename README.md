@@ -47,14 +47,26 @@ Debug log:: `amFooBar`
 Authentication modules use `Module class::` instead of `Service class::`.
 Escape placeholders in REST paths (`\{realm}`), otherwise Asciidoctor drops them as missing attributes.
 
-Describe settings in a definition list.
-The term is the REST property name and the SMS attribute name, in this order, separated by a slash.
-When they are the same (no `resourceName` in the SMS schema), give the name only once.
-The description starts with the setting's label and its default value, if it has one:
+Describe the settings of a service in a YAML data file under `modules/components/examples/settings/`, at the same path as the page, and render them with the `settings` block macro:
 
 ```
-`primaryRadiusServers` / `iplanet-am-auth-radius-server1`::
-*Primary Radius Servers* (default: `127.0.0.1`)
-+
-The RADIUS servers used for authentication, in order of preference.
+settings::example$settings/authentication/modules/radius.yml[]
 ```
+
+The data file is a list of settings:
+
+```yaml
+- rest: primaryRadiusServers           # REST property name
+  sms: iplanet-am-auth-radius-server1  # SMS attribute name
+  label: Primary Radius Servers        # label in the administration console
+  default: 127.0.0.1                   # optional; a list for multiple values
+  description: |                       # AsciiDoc
+    The RADIUS servers used for authentication, in order of preference.
+```
+
+Take the names and default values from the SMS schema: `sms` is the attribute's `name`, `rest` its `resourceName`, or the same as `sms` when there is none.
+Default values are the values stored in the schema, not their labels in the administration console.
+Quote values that YAML would read as another type, such as `'NO'`.
+
+The macro is implemented by the Asciidoctor extension in `extensions/settings-block-macro.js`, which renders each setting as a definition list item as described in the Component Reference conventions.
+The data files are validated against `extensions/settings.schema.json` during the build; an invalid file is reported as a warning and its settings are not rendered.
